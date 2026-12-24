@@ -1,0 +1,279 @@
+// ============================================================================
+// AI 虛擬試穿引擎：支援 Gemini 真實圖像合成 API 與免 Key 互動展示模式 (Demo Mode)
+// ============================================================================
+
+import { STYLES_CATALOG } from './stylesData.js';
+
+const STORAGE_KEY_API = 'styleai_gemini_api_key';
+const STORAGE_KEY_MODEL = 'styleai_gemini_model';
+
+export function getEngineSettings() {
+  return {
+    apiKey: localStorage.getItem(STORAGE_KEY_API) || '',
+    model: localStorage.getItem(STORAGE_KEY_MODEL) || 'gemini-2.5-flash-image'
+  };
+}
+
+export function saveEngineSettings({ apiKey, model }) {
+  if (apiKey && apiKey.trim()) {
+    localStorage.setItem(STORAGE_KEY_API, apiKey.trim());
+  } else {
+    localStorage.removeItem(STORAGE_KEY_API);
+  }
+  if (model) {
+    localStorage.setItem(STORAGE_KEY_MODEL, model);
+  }
+}
+
+function parseDataUrl(dataUrl) {
+  const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) {
+    throw new Error('圖片格式無法解析，請重新上傳 JPG 或 PNG 圖片。');
+  }
+  return { mimeType: match[1], data: match[2] };
+}
+
+function buildStylingPrompt({ mode, styleId, bodyProfile, outfit, productStrategy }) {
+  const style = STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
+  const genderText =
+    bodyProfile.gender === 'male'
+      ? 'male'
+      : bodyProfile.gender === 'neutral'
+      ? 'gender-neutral / unisex'
+      : 'female';
+
+  const baseConstraints = [
+    'You are an expert high-fashion AI virtual try-on studio.',
+    'CRITICAL: Preserve the exact person from Image 1 — keep their face, facial features, skin tone, hair, expression, pose, and natural background lighting unchanged.',
+    `Respect the person's body proportions accurately: height ${bodyProfile.height}cm, weight ${bodyProfile.weight}kg (BMI ${bodyProfile.bmi}, ${genderText} silhouette, recommended fit ${bodyProfile.recommendedSize}). Ensure natural fabric drape, realistic wrinkles, shadows, and proper garment length for their stature.`,
+    'Produce a photorealistic, magazine-quality full/three-quarter fashion photograph with zero artifacts.'
+  ];
+
+  if (mode === 'product') {
+    if (productStrategy === 'single') {
+      return [
+        ...baseConstraints,
+        'Task: Dress the person in Image 1 with the exact clothing garment shown in Image 2.',
+        'Keep the rest of the person’s outfit and background consistent while seamlessly fitting the new garment onto their body.'
+      ].join('\n');
+    }
+    return [
+      ...baseConstraints,
+      `Task: Dress the person in Image 1 with the exact clothing garment shown in Image 2 as the centerpiece, and style the rest of the complete outfit in "${style.name}" (${style.enName}) style.`,
+      `Style direction: ${style.promptKeywords}.`,
+      `Complementary pieces to harmonize with the uploaded garment: Bottom: ${outfit.bottom.name}; Shoes: ${outfit.shoes.name}; Accessory: ${outfit.accessory.name}.`
+    ].join('\n');
+  }
+
+  return [
+    ...baseConstraints,
+    `Task: Replace the person's clothing in Image 1 with a complete "${style.name}" (${style.enName}) outfit:`,
+    `- Outer / Layer: ${outfit.outer.name}`,
+    `- Top: ${outfit.top.name}`,
+    `- Bottom: ${outfit.bottom.name}`,
+    `- Shoes: ${outfit.shoes.name}`,
+    `- Accessory: ${outfit.accessory.name}`,
+    `Style direction: ${style.promptKeywords}.`
+  ].join('\n');
+}
+
+// 呼叫 Google Gemini REST API 進行真實虛擬試穿
+async function runGeminiTryOn(params, { apiKey, model }, onProgress) {
+  onProgress?.('正在連接 Gemini 多模態試穿模型…', '傳送自拍與身形比例參數');
+  const prompt = buildStylingPrompt(params);
+  const selfiePart = parseDataUrl(params.selfieDataUrl);
+
+  const parts = [
+    { text: prompt },
+    { inlineData: { mimeType: selfiePart.mimeType, data: selfiePart.data } }
+  ];
+
+  if (params.mode === 'product' && params.garmentDataUrl) {
+    const garmentPart = parseDataUrl(params.garmentDataUrl);
+    parts.push({ inlineData: { mimeType: garmentPart.mimeType, data: garmentPart.data } });
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  onProgress?.('AI 正在計算版型垂墜與光影合成…', `使用模型：${model}`);
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        responseModalities: ['IMAGE', 'TEXT']
+      }
+    })
+  });
+
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const errJson = await response.json();
+      detail = errJson?.error?.message || detail;
+    } catch (_) {}
+    throw new Error(`Gemini API 呼叫失敗：${detail}`);
+  }
+
+  const data = await response.json();
+  const candidates = data?.candidates || [];
+  for (const cand of candidates) {
+    const resParts = cand?.content?.parts || [];
+    for (const part of resParts) {
+      if (part.inlineData?.data) {
+        const mime = part.inlineData.mimeType || 'image/png';
+        return {
+          imageUrl: `data:${mime};base64,${part.inlineData.data}`,
+          engine: 'gemini',
+          note: `已透過 ${model} 完成真實 AI 試穿合成`
+        };
+      }
+    }
+  }
+
+  throw new Error('模型未回傳圖片，請確認選擇的模型支援圖像生成，或稍後再試。');
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('圖片載入失敗'));
+    img.src = src;
+  });
+}
+
+// 免 Key 互動展示模式：使用 Canvas 進行風格調色、單品視覺合成與時尚 Lookbook 排版預覽
+async function runDemoTryOn(params, onProgress) {
+  const style = STYLES_CATALOG[params.styleId] || STYLES_CATALOG.korean;
+
+  onProgress?.('正在偵測人像輪廓與身形比例…', `${params.bodyProfile.height}cm / ${params.bodyProfile.weight}kg`);
+  await new Promise((r) => setTimeout(r, 520));
+
+  onProgress?.(`正在套用「${style.name}」色彩與版型配置…`, style.summary);
+  await new Promise((r) => setTimeout(r, 620));
+
+  const selfieImg = await loadImage(params.selfieDataUrl);
+  const canvas = document.createElement('canvas');
+  const W = 720;
+  const H = 960;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // 以 cover 方式繪製人像並套用該風格專屬濾鏡色調
+  const scale = Math.max(W / selfieImg.width, H / selfieImg.height);
+  const drawW = selfieImg.width * scale;
+  const drawH = selfieImg.height * scale;
+  const offsetX = (W - drawW) / 2;
+  const offsetY = (H - drawH) / 2;
+
+  ctx.save();
+  ctx.filter = style.vibeFilter;
+  ctx.drawImage(selfieImg, offsetX, offsetY, drawW, drawH);
+  ctx.restore();
+
+  // 柔和風格色調疊加（模擬該風格專屬棚拍光影）
+  const tintGrad = ctx.createLinearGradient(0, 0, W, H);
+  tintGrad.addColorStop(0, `${style.palette[0]}26`);
+  tintGrad.addColorStop(1, `${style.palette[2]}33`);
+  ctx.fillStyle = tintGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 如果是單品實拍模式且有上傳單品，在右下角疊加高質感單品合成卡
+  if (params.mode === 'product' && params.garmentDataUrl) {
+    const garmentImg = await loadImage(params.garmentDataUrl);
+    const cardW = 190;
+    const cardH = 225;
+    const cx = W - cardW - 24;
+    const cy = 26;
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 8;
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    roundRect(ctx, cx, cy, cardW, cardH, 16);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, cx + 10, cy + 10, cardW - 20, cardH - 52, 10);
+    ctx.clip();
+    const gScale = Math.max((cardW - 20) / garmentImg.width, (cardH - 52) / garmentImg.height);
+    const gW = garmentImg.width * gScale;
+    const gH = garmentImg.height * gScale;
+    ctx.drawImage(garmentImg, cx + 10 + (cardW - 20 - gW) / 2, cy + 10 + (cardH - 52 - gH) / 2, gW, gH);
+    ctx.restore();
+
+    ctx.fillStyle = '#171615';
+    ctx.font = '600 14px "Noto Sans TC", sans-serif';
+    ctx.fillText('目標試穿單品', cx + 14, cy + cardH - 22);
+    ctx.fillStyle = '#8C867C';
+    ctx.font = '500 12px "Noto Sans TC", sans-serif';
+    ctx.fillText(params.productStrategy === 'single' ? '單品替換模式' : '整套風格延伸', cx + 14, cy + cardH - 6);
+  }
+
+  // 底部時尚雜誌感 Lookbook 資訊遮罩
+  const bottomGrad = ctx.createLinearGradient(0, H - 250, 0, H);
+  bottomGrad.addColorStop(0, 'rgba(23,22,21,0)');
+  bottomGrad.addColorStop(0.45, 'rgba(23,22,21,0.62)');
+  bottomGrad.addColorStop(1, 'rgba(23,22,21,0.88)');
+  ctx.fillStyle = bottomGrad;
+  ctx.fillRect(0, H - 250, W, 250);
+
+  // 風格色票點
+  style.palette.forEach((hex, idx) => {
+    ctx.beginPath();
+    ctx.arc(36 + idx * 26, H - 134, 8, 0, Math.PI * 2);
+    ctx.fillStyle = hex;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '600 34px "Cormorant Garamond", "Noto Serif TC", serif';
+  ctx.fillText(`${style.name} · ${style.enName}`, 28, H - 82);
+
+  ctx.fillStyle = 'rgba(255,255,255,0.86)';
+  ctx.font = '400 16px "Noto Sans TC", sans-serif';
+  const outfitLine = `${params.outfit.outer.name} / ${params.outfit.top.name} / ${params.outfit.bottom.name}`;
+  ctx.fillText(outfitLine.slice(0, 40), 28, H - 48);
+
+  ctx.fillStyle = 'rgba(242,208,169,0.95)';
+  ctx.font = '500 14px "Inter", "Noto Sans TC", sans-serif';
+  ctx.fillText(
+    `FIT PROFILE: ${params.bodyProfile.height}cm · ${params.bodyProfile.weight}kg · 建議尺碼 ${params.bodyProfile.recommendedSize}  |  DEMO PREVIEW`,
+    28,
+    H - 20
+  );
+
+  return {
+    imageUrl: canvas.toDataURL('image/jpeg', 0.92),
+    engine: 'demo',
+    note: '目前為免 Key 互動展示預覽（點擊右上角填入 Gemini API Key 即可開啟真實 AI 換裝合成）'
+  };
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+export async function generateTryOn(params, onProgress) {
+  const settings = getEngineSettings();
+  if (settings.apiKey) {
+    return await runGeminiTryOn(params, settings, onProgress);
+  }
+  return await runDemoTryOn(params, onProgress);
+}
