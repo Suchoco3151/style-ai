@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,500&family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=3" />
 </head>
 <body>
   <!-- Top Editorial Bar -->
@@ -32,13 +32,13 @@
     <!-- Triple Mode Switcher -->
     <div class="mode-tabs" role="tablist">
       <button class="mode-tab active" data-mode="shuffle" role="tab" aria-selected="true" type="button">
-        ✦ 風格穿搭
+        風格穿搭
       </button>
       <button class="mode-tab" data-mode="product" role="tab" aria-selected="false" type="button">
-        ◈ 單品試穿
+        單品試穿
       </button>
       <button class="mode-tab" data-mode="reference" role="tab" aria-selected="false" type="button">
-        ❖ 範例圖套用
+        範例圖套用
       </button>
     </div>
 
@@ -59,12 +59,11 @@
             <input id="selfieInput" type="file" accept="image/*" hidden />
             <input id="selfieNativeCamera" type="file" accept="image/*" capture="user" hidden />
             <div id="selfieEmpty" class="upload-empty">
-              <div class="upload-icon">📷</div>
-              <div class="upload-title">拖曳照片至此，或選擇上傳方式</div>
-              <div class="upload-desc">支援 JPG / PNG / WebP，照片僅於本地處理</div>
+              <div class="upload-title">上傳或拍攝個人照片</div>
+              <div class="upload-desc">正面全身或半身效果最佳</div>
               <div class="upload-actions">
                 <button id="selfieUploadBtn" class="btn-outline" type="button">選擇照片</button>
-                <button id="selfieCameraBtn" class="btn-outline" type="button">開啟相機自拍</button>
+                <button id="selfieCameraBtn" class="btn-outline" type="button">相機自拍</button>
               </div>
             </div>
             <div id="selfiePreviewWrap" class="preview-thumb-wrap" style="display: none;">
@@ -101,12 +100,11 @@
             <input id="garmentInput" type="file" accept="image/*" hidden />
             <input id="garmentNativeCamera" type="file" accept="image/*" capture="environment" hidden />
             <div id="garmentEmpty" class="upload-empty">
-              <div class="upload-icon">👕</div>
-              <div class="upload-title">上傳目標服飾單品照</div>
-              <div class="upload-desc">平拍、人台照或網拍商品圖效果最佳</div>
+              <div class="upload-title">上傳目標衣服單品</div>
+              <div class="upload-desc">平拍或網拍商品圖皆可</div>
               <div class="upload-actions">
-                <button id="garmentUploadBtn" class="btn-outline" type="button">選擇商品圖</button>
-                <button id="garmentCameraBtn" class="btn-outline" type="button">相機實拍單品</button>
+                <button id="garmentUploadBtn" class="btn-outline" type="button">選擇單品圖</button>
+                <button id="garmentCameraBtn" class="btn-outline" type="button">相機實拍</button>
               </div>
             </div>
             <div id="garmentPreviewWrap" class="preview-thumb-wrap" style="display: none;">
@@ -155,12 +153,11 @@
             <input id="refInput" type="file" accept="image/*" multiple hidden />
             <input id="refNativeCamera" type="file" accept="image/*" capture="environment" hidden />
             <div id="refEmpty" class="upload-empty">
-              <div class="upload-icon">🖼️</div>
-              <div class="upload-title">拖曳或選擇 1～多張服裝範例圖</div>
-              <div class="upload-desc">將自動建立範例圖庫，點選即可套用到自己身上</div>
+              <div class="upload-title">丟入 1～多張服裝範例圖</div>
+              <div class="upload-desc">點選圖庫縮圖即可整套套用</div>
               <div class="upload-actions">
-                <button id="refUploadBtn" class="btn-outline" type="button">選擇範例圖（可多選）</button>
-                <button id="refCameraBtn" class="btn-outline" type="button">相機拍攝範例</button>
+                <button id="refUploadBtn" class="btn-outline" type="button">選擇範例圖</button>
+                <button id="refCameraBtn" class="btn-outline" type="button">相機拍攝</button>
               </div>
             </div>
             <div id="refGalleryWrap" style="display: none;">
@@ -218,7 +215,6 @@
           </div>
 
           <div id="bodyInsightBox" class="body-insight">
-            <span>✦</span>
             <div id="bodyInsightText"></div>
           </div>
         </section>
@@ -259,8 +255,8 @@
 
         <!-- Primary Action -->
         <div class="cta-group">
-          <button id="shuffleBtn" class="btn-shuffle" type="button" title="亂數重新搭配單品">🎲 換一套</button>
-          <button id="generateBtn" class="btn-primary" type="button">✦ AI 智慧合成穿搭</button>
+          <button id="shuffleBtn" class="btn-shuffle" type="button" title="亂數重新搭配單品">換一套</button>
+          <button id="generateBtn" class="btn-primary" type="button">AI 合成穿搭</button>
         </div>
       </div>
 
@@ -390,10 +386,10 @@
 
   <!-- Mobile Sticky Bottom Action Bar -->
   <div class="mobile-bottom-bar" aria-label="手機快速操作列">
-    <button id="mobileShuffleBtn" class="btn-shuffle" type="button">🎲 換一套</button>
-    <button id="mobileGenerateBtn" class="btn-primary" type="button">✦ AI 智慧合成穿搭</button>
+    <button id="mobileShuffleBtn" class="btn-shuffle" type="button">換一套</button>
+    <button id="mobileGenerateBtn" class="btn-primary" type="button">AI 合成穿搭</button>
   </div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=3"></script>
 </body>
 </html>
