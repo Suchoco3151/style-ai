@@ -44,12 +44,12 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 // ---------- Toast ----------
 let toastTimer = null;
-function showToast(msg) {
+function showToast(msg, durationMs = 3600) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => el.classList.remove('show'), durationMs);
 }
 
 // ---------- Init ----------
@@ -190,11 +190,37 @@ function renderOutfitBreakdown() {
   });
 }
 
-// ---------- Image Loading Helpers ----------
+// ---------- Image Loading & Auto-Compression Helpers ----------
+// 自動將手機高解析度照片縮放壓縮至長邊 1024px 以內（約 100-180KB），避免超過 Vercel 4.5MB 上限並加速 AI 生成
+function compressDataUrl(dataUrl, maxSide = 1024, quality = 0.86) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      let { width, height } = img;
+      if (width > maxSide || height > maxSide) {
+        const ratio = Math.min(maxSide / width, maxSide / height);
+        width = Math.round(width * ratio);
+        height = Math.round(height * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = async () => {
+      const compressed = await compressDataUrl(reader.result);
+      resolve(compressed);
+    };
     reader.onerror = () => reject(new Error('讀取圖片失敗'));
     reader.readAsDataURL(file);
   });
@@ -424,7 +450,7 @@ async function handleGenerate() {
     showToast(result.note);
   } catch (err) {
     console.error(err);
-    showToast(err.message || '生成過程發生錯誤');
+    showToast(err.message || '生成過程發生錯誤', 7500);
   } finally {
     state.isGenerating = false;
     $('#generateBtn').disabled = false;
