@@ -4,6 +4,7 @@
 
 import {
   STYLES_CATALOG,
+  buildCustomStyleConfig,
   analyzeBodyProfile,
   generateRandomOutfit,
   createSamplePortraitDataUrl,
@@ -14,6 +15,7 @@ import { generateTryOn, getEngineSettings, saveEngineSettings } from './aiEngine
 const state = {
   mode: 'shuffle', // 'shuffle' | 'product'
   styleId: 'korean',
+  customStyleText: '',
   height: 165,
   weight: 54,
   gender: 'female',
@@ -55,6 +57,42 @@ function init() {
   loadSampleSelfie('female', true);
 }
 
+function getActiveStyleConfig() {
+  if (state.styleId === 'custom') {
+    return buildCustomStyleConfig(state.customStyleText);
+  }
+  return STYLES_CATALOG[state.styleId] || STYLES_CATALOG.korean;
+}
+
+function syncCustomStyleBox() {
+  const isCustom = state.styleId === 'custom';
+  $('#customStyleBox')?.classList.toggle('active', isCustom);
+  const badge = $('#customStyleBadge');
+  if (badge) {
+    badge.textContent = isCustom ? `已啟用：${state.customStyleText || '自訂風格'}` : '點擊輸入即可套用';
+  }
+  $$('[data-custom-preset]').forEach((btn) =>
+    btn.classList.toggle('active', isCustom && btn.dataset.customPreset === state.customStyleText)
+  );
+}
+
+function activateCustomStyle(text, silent = false) {
+  const trimmed = (text || '').trim();
+  if (!trimmed) {
+    showToast('請輸入想要的風格，例如：泳裝、龐克風');
+    return;
+  }
+  state.customStyleText = trimmed;
+  state.styleId = 'custom';
+  state.lockedKeys.clear();
+  state.outfit = generateRandomOutfit('custom', null, state.lockedKeys, state.customStyleText);
+  $('#customStyleInput').value = trimmed;
+  renderStyleCards();
+  syncCustomStyleBox();
+  renderOutfitBreakdown();
+  if (!silent) showToast(`已套用自訂風格「${trimmed}」`);
+}
+
 // ---------- Render 4 Style Cards ----------
 function renderStyleCards() {
   const container = $('#stylesGrid');
@@ -81,6 +119,7 @@ function renderStyleCards() {
       state.lockedKeys.clear();
       state.outfit = generateRandomOutfit(style.id);
       renderStyleCards();
+      syncCustomStyleBox();
       renderOutfitBreakdown();
       showToast(`已切換至「${style.name}」並重新搭配單品`);
     });
@@ -100,7 +139,7 @@ function updateBodyInsight() {
 
 // ---------- Outfit Breakdown List ----------
 function renderOutfitBreakdown() {
-  const style = STYLES_CATALOG[state.styleId];
+  const style = getActiveStyleConfig();
   $('#lookbookKicker').textContent = `${style.enName.toUpperCase()} · ${
     state.mode === 'product' ? '單品實拍延伸提案' : '風格隨機提案'
   }`;
@@ -281,13 +320,14 @@ async function handleGenerate() {
   }
 
   const bodyProfile = updateBodyInsight();
-  const style = STYLES_CATALOG[state.styleId];
+  const style = getActiveStyleConfig();
 
   try {
     const result = await generateTryOn(
       {
         mode: state.mode,
         styleId: state.styleId,
+        customStyleText: state.customStyleText,
         bodyProfile,
         outfit: state.outfit,
         productStrategy: state.productStrategy,
@@ -526,9 +566,42 @@ function bindEvents() {
     });
   });
 
+  // Custom style input & presets
+  $('#applyCustomStyleBtn')?.addEventListener('click', () => {
+    activateCustomStyle($('#customStyleInput').value);
+  });
+  $('#customStyleInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      activateCustomStyle(e.target.value);
+    }
+  });
+  $('#customStyleInput')?.addEventListener('input', (e) => {
+    const val = e.target.value.trim();
+    if (val) {
+      state.customStyleText = val;
+      if (state.styleId !== 'custom') {
+        state.styleId = 'custom';
+        state.lockedKeys.clear();
+        renderStyleCards();
+      }
+      state.outfit = generateRandomOutfit('custom', state.outfit, state.lockedKeys, val);
+      syncCustomStyleBox();
+      renderOutfitBreakdown();
+    }
+  });
+  $$('[data-custom-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => activateCustomStyle(btn.dataset.customPreset));
+  });
+
   // Shuffle & Generate
   const doShuffle = () => {
-    state.outfit = generateRandomOutfit(state.styleId, state.outfit, state.lockedKeys);
+    state.outfit = generateRandomOutfit(
+      state.styleId,
+      state.outfit,
+      state.lockedKeys,
+      state.customStyleText
+    );
     renderOutfitBreakdown();
     showToast('已為你亂數重新搭配一套單品！');
   };
@@ -537,7 +610,12 @@ function bindEvents() {
   $('#generateBtn').addEventListener('click', handleGenerate);
   $('#mobileGenerateBtn')?.addEventListener('click', handleGenerate);
   $('#regenBtn').addEventListener('click', () => {
-    state.outfit = generateRandomOutfit(state.styleId, state.outfit, state.lockedKeys);
+    state.outfit = generateRandomOutfit(
+      state.styleId,
+      state.outfit,
+      state.lockedKeys,
+      state.customStyleText
+    );
     renderOutfitBreakdown();
     handleGenerate();
   });

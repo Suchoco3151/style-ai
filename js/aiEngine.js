@@ -2,7 +2,7 @@
 // AI 虛擬試穿引擎：支援 Gemini 真實圖像合成 API 與免 Key 互動展示模式 (Demo Mode)
 // ============================================================================
 
-import { STYLES_CATALOG } from './stylesData.js';
+import { STYLES_CATALOG, buildCustomStyleConfig } from './stylesData.js';
 
 const STORAGE_KEY_API = 'styleai_gemini_api_key';
 const STORAGE_KEY_MODEL = 'styleai_gemini_model';
@@ -33,8 +33,15 @@ function parseDataUrl(dataUrl) {
   return { mimeType: match[1], data: match[2] };
 }
 
-function buildStylingPrompt({ mode, styleId, bodyProfile, outfit, productStrategy }) {
-  const style = STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
+function resolveStyleConfig(styleId, customStyleText) {
+  if (styleId === 'custom') {
+    return buildCustomStyleConfig(customStyleText);
+  }
+  return STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
+}
+
+function buildStylingPrompt({ mode, styleId, customStyleText, bodyProfile, outfit, productStrategy }) {
+  const style = resolveStyleConfig(styleId, customStyleText);
   const genderText =
     bodyProfile.gender === 'male'
       ? 'male'
@@ -148,7 +155,7 @@ function loadImage(src) {
 
 // 免 Key 互動展示模式：使用 Canvas 進行風格調色、單品視覺合成與時尚 Lookbook 排版預覽
 async function runDemoTryOn(params, onProgress) {
-  const style = STYLES_CATALOG[params.styleId] || STYLES_CATALOG.korean;
+  const style = resolveStyleConfig(params.styleId, params.customStyleText);
 
   onProgress?.('正在偵測人像輪廓與身形比例…', `${params.bodyProfile.height}cm / ${params.bodyProfile.weight}kg`);
   await new Promise((r) => setTimeout(r, 520));

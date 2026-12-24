@@ -512,6 +512,69 @@ button {
   border: 1px solid rgba(0, 0, 0, 0.12);
 }
 
+/* ---------- Custom Style Input Box ---------- */
+.custom-style-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-elevated);
+  transition: var(--transition);
+}
+
+.custom-style-box.active {
+  border-style: solid;
+  border-color: var(--ink-primary);
+  background: var(--bg-surface);
+  box-shadow: 0 6px 18px rgba(23, 22, 21, 0.08);
+}
+
+.custom-style-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.custom-style-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.custom-style-badge {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.custom-style-box.active .custom-style-badge {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.custom-style-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.custom-style-input-row .text-input {
+  flex: 1;
+  padding: 9px 12px;
+  font-size: 0.84rem;
+  background: var(--bg-surface);
+}
+
+.custom-style-input-row .btn-outline {
+  white-space: nowrap;
+  padding: 8px 14px;
+}
+
+.custom-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
 /* ---------- Product Mode Options ---------- */
 .product-panel.hidden {
   display: none;

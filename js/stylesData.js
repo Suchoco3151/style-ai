@@ -226,9 +226,121 @@ export function analyzeBodyProfile(heightCm, weightKg, gender = 'female') {
   };
 }
 
-// 隨機挑選一套穿搭（支援保留已鎖定的單品）
-export function generateRandomOutfit(styleId, currentOutfit = null, lockedKeys = new Set()) {
-  const style = STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
+// 根據自訂輸入文字動態建立專屬風格設定（支援泳裝、龐克、Y2K、禮服等任何風格）
+export function buildCustomStyleConfig(rawText = '') {
+  const text = (rawText || '').trim() || '自訂專屬風格';
+  const lower = text.toLowerCase();
+
+  let palette = ['#171615', '#9C6644', '#D9C5B2', '#F5F0E6'];
+  let vibeFilter = 'contrast(1.04) saturate(1.05)';
+  let outfits = {
+    outer: [
+      { name: `「${text}」特色造型外搭 / 罩衫`, color: '#2B2927', fitNote: '呼應自訂主題輪廓' },
+      { name: `「${text}」吸睛層次外套`, color: '#6E5C4F', fitNote: '強化整體風格辨識度' }
+    ],
+    top: [
+      { name: `「${text}」核心主角上衣 / 主體服裝`, color: '#9C6644', fitNote: '依身形比例精準貼合' },
+      { name: `「${text}」設計感主題上身`, color: '#D9C5B2', fitNote: '展現自訂穿搭亮點' }
+    ],
+    bottom: [
+      { name: `「${text}」搭配主題下身`, color: '#33312E', fitNote: '拉長腿部線條比例' },
+      { name: `「${text}」協調剪裁下著`, color: '#5A554E', fitNote: '與上身視覺完美平衡' }
+    ],
+    shoes: [
+      { name: `「${text}」專屬搭配鞋款`, color: '#1F1E1D', fitNote: '收尾整體造型氣場' }
+    ],
+    accessory: [
+      { name: `「${text}」畫龍點睛主題配件`, color: '#C9A86A', fitNote: '提升造型完整度' }
+    ]
+  };
+
+  if (/泳|比基尼|海邊|沙灘|渡假|swim|bikini|beach/i.test(lower)) {
+    palette = ['#1D7A8A', '#F4D35E', '#EE964B', '#FAF5EB'];
+    vibeFilter = 'contrast(1.05) brightness(1.05) saturate(1.16)';
+    outfits = {
+      outer: [
+        { name: '透膚亞麻海灘防曬罩衫', color: '#FAF5EB', fitNote: '輕盈飄逸，防曬又修飾手臂' },
+        { name: '鉤針鏤空渡假感針織罩衣', color: '#EDE0C8', fitNote: '若隱若現提升層次與質感' }
+      ],
+      top: [
+        { name: `「${text}」主題剪裁泳裝`, color: '#1D7A8A', fitNote: '貼合身形曲線，突顯腰臀比' },
+        { name: `「${text}」美背設計感海灘服裝`, color: '#EE964B', fitNote: '俐落剪裁超顯腿長' }
+      ],
+      bottom: [
+        { name: '高腰開衩雪紡沙灘長裙 / 海灘褲', color: '#F4D35E', fitNote: '修飾胯寬，拉長視覺比例' },
+        { name: '抽繩亞麻渡假短褲', color: '#E8DFCF', fitNote: '清爽透氣，下水散步皆宜' }
+      ],
+      shoes: [
+        { name: '極簡皮革細帶海灘涼鞋', color: '#C49A6C', fitNote: '延伸腳背線條更修長' }
+      ],
+      accessory: [
+        { name: '大帽簷編織草帽 ＋ 復古墨鏡', color: '#D9C29C', fitNote: '小臉神器兼渡假氛圍滿分' }
+      ]
+    };
+  } else if (/龐克|搖滾|暗黑|哥德|punk|rock|goth|dark/i.test(lower)) {
+    palette = ['#111111', '#8B1E24', '#5C5C5C', '#C0C5CE'];
+    vibeFilter = 'contrast(1.18) saturate(0.88) brightness(0.95)';
+    outfits = {
+      outer: [
+        { name: '重磅鉚釘騎士皮夾克', color: '#141414', fitNote: '硬挺肩線打造強烈龐克氣場' },
+        { name: '破壞水洗黑色丹寧背心', color: '#2B2B2B', fitNote: '金屬扣細節超有態度' }
+      ],
+      top: [
+        { name: '暗黑破洞網紗疊穿樂團 T', color: '#1F1F1F', fitNote: '層次感與叛逆街頭張力兼具' },
+        { name: '酒紅黑格紋拉鍊馬甲上衣', color: '#7A1C22', fitNote: '英倫龐克經典核心元素' }
+      ],
+      bottom: [
+        { name: '金屬鍊條繫帶黑色工裝褲', color: '#181818', fitNote: '俐落收束修飾腿型' },
+        { name: '暗紅格紋百褶裙 ＋ 網襪層次', color: '#6E1D23', fitNote: '經典龐克視覺焦點' }
+      ],
+      shoes: [
+        { name: '厚底 8 孔黑色馬汀軍靴', color: '#111111', fitNote: '視覺增高 5cm，氣勢拉滿' }
+      ],
+      accessory: [
+        { name: '金屬頸鍊（Choker）＋ 銀色褲鍊', color: '#BFC5CC', fitNote: '龐克靈魂必備金屬配件' }
+      ]
+    };
+  } else if (/禮服|晚宴|派對|華麗|婚禮|gown|party|dress/i.test(lower)) {
+    palette = ['#1C1A24', '#C9A86A', '#7A2E3A', '#F4EFE6'];
+    vibeFilter = 'contrast(1.08) brightness(1.02) saturate(1.04)';
+    outfits = {
+      outer: [
+        { name: '絲絨光澤短版披肩 / 禮服西外', color: '#1C1A24', fitNote: '優雅修飾肩頸線條' }
+      ],
+      top: [
+        { name: `「${text}」立體剪裁主體禮服`, color: '#7A2E3A', fitNote: '高腰收束凸顯修長身段' }
+      ],
+      bottom: [
+        { name: '垂墜緞面修身開衩裙襬 / 禮服褲', color: '#221F2B', fitNote: '走動自帶高級光澤' }
+      ],
+      shoes: [
+        { name: '香檳金尖頭細跟高跟鞋', color: '#C9A86A', fitNote: '極致拉長腿部比例' }
+      ],
+      accessory: [
+        { name: '珍珠垂墜耳環 ＋ 金屬晚宴手拿包', color: '#F4EFE6', fitNote: '點亮臉部光澤與貴氣感' }
+      ]
+    };
+  }
+
+  return {
+    id: 'custom',
+    name: text,
+    enName: 'Custom Style',
+    summary: `自訂風格：${text}`,
+    palette,
+    paletteNames: ['主題主色', '亮點色', '過渡色', '襯托色'],
+    vibeFilter,
+    promptKeywords: `Custom requested fashion style / outfit theme: "${text}". Design an authentic, cohesive, high-fashion outfit strictly matching "${text}" with realistic fabric textures and flattering proportions.`,
+    outfits
+  };
+}
+
+// 隨機挑選一套穿搭（支援保留已鎖定的單品，也支援自訂風格）
+export function generateRandomOutfit(styleId, currentOutfit = null, lockedKeys = new Set(), customStyleText = '') {
+  const style =
+    styleId === 'custom'
+      ? buildCustomStyleConfig(customStyleText)
+      : STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
   const categories = [
     { key: 'outer', label: '外套 / 層次' },
     { key: 'top', label: '上衣' },

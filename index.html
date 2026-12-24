@@ -177,15 +177,38 @@
           </div>
         </section>
 
-        <!-- 03/04. 4 Popular Styles -->
+        <!-- 03/04. 4 Popular Styles + Custom Style Input -->
         <section class="panel">
           <div class="section-header">
             <div>
               <span class="section-num" id="stylesNum">03</span>
-              <span class="section-title">選擇穿搭風格（初期 4 大熱門）</span>
+              <span class="section-title">選擇穿搭風格（4 大熱門 ＋ 自訂）</span>
             </div>
           </div>
           <div id="stylesGrid" class="styles-grid"></div>
+
+          <div id="customStyleBox" class="custom-style-box">
+            <div class="custom-style-head">
+              <span class="custom-style-title">✦ 自訂風格 / 特殊服裝</span>
+              <span class="custom-style-badge" id="customStyleBadge">點擊輸入即可套用</span>
+            </div>
+            <div class="custom-style-input-row">
+              <input
+                id="customStyleInput"
+                class="text-input"
+                type="text"
+                maxlength="60"
+                placeholder="例如：海邊渡假泳裝、暗黑龐克風、Y2K 辣妹、晚宴禮服…"
+              />
+              <button id="applyCustomStyleBtn" class="btn-outline" type="button">套用</button>
+            </div>
+            <div class="custom-chips">
+              <button class="sample-btn" data-custom-preset="海邊渡假泳裝" type="button">海邊渡假泳裝</button>
+              <button class="sample-btn" data-custom-preset="暗黑龐克風" type="button">暗黑龐克風</button>
+              <button class="sample-btn" data-custom-preset="Y2K 潮流辣妹" type="button">Y2K 潮流</button>
+              <button class="sample-btn" data-custom-preset="優雅晚宴禮服" type="button">晚宴禮服</button>
+            </div>
+          </div>
         </section>
 
         <!-- Primary Action -->
