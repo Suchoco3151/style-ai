@@ -10,7 +10,12 @@ import {
   createSamplePortraitDataUrl,
   createSampleGarmentDataUrl
 } from './stylesData.js';
-import { generateTryOn, getEngineSettings, saveEngineSettings } from './aiEngine.js';
+import {
+  generateTryOn,
+  getEngineSettings,
+  saveEngineSettings,
+  detectServerBackend
+} from './aiEngine.js';
 
 const state = {
   mode: 'shuffle', // 'shuffle' | 'product' | 'reference'
@@ -502,13 +507,19 @@ function snapCameraPhoto() {
 }
 
 // ---------- Settings Badge & Modal ----------
-function updateEngineBadge() {
+async function updateEngineBadge() {
   const { apiKey, model } = getEngineSettings();
   const dot = $('#engineStatusDot');
   const text = $('#engineStatusText');
   if (apiKey) {
     dot.classList.add('live');
     text.textContent = `Gemini 真實試穿已連線（${model.replace('gemini-', '')}）`;
+    return;
+  }
+  const backend = await detectServerBackend();
+  if (backend.available) {
+    dot.classList.add('live');
+    text.textContent = '雲端真實 AI 試穿已啟用';
   } else {
     dot.classList.remove('live');
     text.textContent = '展示模式（點此填入 Gemini API Key）';

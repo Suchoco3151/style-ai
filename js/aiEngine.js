@@ -7,6 +7,28 @@ import { STYLES_CATALOG, buildCustomStyleConfig } from './stylesData.js';
 const STORAGE_KEY_API = 'styleai_gemini_api_key';
 const STORAGE_KEY_MODEL = 'styleai_gemini_model';
 
+let serverBackendCache = null; // { available: boolean, model: string }
+
+export async function detectServerBackend() {
+  if (serverBackendCache !== null) return serverBackendCache;
+  try {
+    const res = await fetch('/api/tryon', { method: 'GET' });
+    if (res.ok) {
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        const data = await res.json();
+        serverBackendCache = {
+          available: Boolean(data.available),
+          model: data.model || 'gemini-2.5-flash-image'
+        };
+        return serverBackendCache;
+      }
+    }
+  } catch (_) {}
+  serverBackendCache = { available: false, model: '' };
+  return serverBackendCache;
+}
+
 export function getEngineSettings() {
   return {
     apiKey: localStorage.getItem(STORAGE_KEY_API) || '',
@@ -311,10 +333,52 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// 呼叫伺服器端 /api/tryon（免填 Key 真實試穿）
+async function runServerTryOn(params, model, onProgress) {
+  onProgress?.('正在連接雲端 AI 換裝引擎…', '安全伺服器模式（免填 API Key）');
+  const prompt = buildStylingPrompt(params);
+  const selfiePart = parseDataUrl(params.selfieDataUrl);
+
+  const parts = [
+    { text: prompt },
+    { inlineData: { mimeType: selfiePart.mimeType, data: selfiePart.data } }
+  ];
+
+  if (params.mode === 'product' && params.garmentDataUrl) {
+    const garmentPart = parseDataUrl(params.garmentDataUrl);
+    parts.push({ inlineData: { mimeType: garmentPart.mimeType, data: garmentPart.data } });
+  } else if (params.mode === 'reference' && params.referenceDataUrl) {
+    const refPart = parseDataUrl(params.referenceDataUrl);
+    parts.push({ inlineData: { mimeType: refPart.mimeType, data: refPart.data } });
+  }
+
+  onProgress?.('AI 正在計算版型垂墜與光影合成…', `使用模型：${model}`);
+  const response = await fetch('/api/tryon', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ parts, model })
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.imageUrl) {
+    throw new Error(data.error || `雲端試穿呼叫失敗 (HTTP ${response.status})`);
+  }
+
+  return {
+    imageUrl: data.imageUrl,
+    engine: 'gemini',
+    note: `已透過雲端 AI 引擎 (${data.model || model}) 完成真實換裝`
+  };
+}
+
 export async function generateTryOn(params, onProgress) {
   const settings = getEngineSettings();
   if (settings.apiKey) {
     return await runGeminiTryOn(params, settings, onProgress);
+  }
+  const backend = await detectServerBackend();
+  if (backend.available) {
+    return await runServerTryOn(params, settings.model || backend.model, onProgress);
   }
   return await runDemoTryOn(params, onProgress);
 }
