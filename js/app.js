@@ -13,21 +13,24 @@ import {
 import { generateTryOn, getEngineSettings, saveEngineSettings } from './aiEngine.js';
 
 const state = {
-  mode: 'shuffle', // 'shuffle' | 'product'
+  mode: 'shuffle', // 'shuffle' | 'product' | 'reference'
   styleId: 'korean',
   customStyleText: '',
   height: 165,
   weight: 54,
   gender: 'female',
   productStrategy: 'styled', // 'styled' | 'single'
+  referenceStrategy: 'exact', // 'exact' | 'inspired'
   selfieDataUrl: null,
   garmentDataUrl: null,
+  referenceImages: [], // [{ id, name, dataUrl }]
+  activeReferenceId: null,
   outfit: null,
   lockedKeys: new Set(),
   history: [],
   activeHistoryId: null,
   isGenerating: false,
-  cameraTarget: null, // 'selfie' | 'garment'
+  cameraTarget: null, // 'selfie' | 'garment' | 'reference'
   cameraStream: null
 };
 
@@ -140,9 +143,13 @@ function updateBodyInsight() {
 // ---------- Outfit Breakdown List ----------
 function renderOutfitBreakdown() {
   const style = getActiveStyleConfig();
-  $('#lookbookKicker').textContent = `${style.enName.toUpperCase()} · ${
-    state.mode === 'product' ? '單品實拍延伸提案' : '風格隨機提案'
-  }`;
+  const modeLabel =
+    state.mode === 'product'
+      ? '單品實拍延伸提案'
+      : state.mode === 'reference'
+      ? '範例服裝套用模式'
+      : '風格隨機提案';
+  $('#lookbookKicker').textContent = `${style.enName.toUpperCase()} · ${modeLabel}`;
   $('#lookbookTitle').textContent = style.name;
   $('#lookbookNote').textContent = style.summary;
 
@@ -204,6 +211,52 @@ function setGarment(dataUrl, label = '目標單品') {
   $('#garmentEmpty').style.display = 'none';
   $('#garmentPreviewWrap').style.display = 'flex';
   $('#garmentDropzone').classList.add('has-image');
+}
+
+function addReferenceImage(dataUrl, label = '服裝範例圖') {
+  const id = `ref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  state.referenceImages.unshift({ id, name: label, dataUrl });
+  state.activeReferenceId = id;
+  renderReferenceGallery();
+}
+
+function getActiveReference() {
+  return state.referenceImages.find((r) => r.id === state.activeReferenceId) || null;
+}
+
+function renderReferenceGallery() {
+  const hasAny = state.referenceImages.length > 0;
+  $('#refEmpty').style.display = hasAny ? 'none' : 'flex';
+  $('#refGalleryWrap').style.display = hasAny ? 'block' : 'none';
+  $('#refDropzone').classList.toggle('has-image', hasAny);
+
+  const container = $('#refGallery');
+  container.innerHTML = '';
+  state.referenceImages.forEach((item, idx) => {
+    const isActive = item.id === state.activeReferenceId;
+    const card = document.createElement('div');
+    card.className = `ref-thumb-card ${isActive ? 'active' : ''}`;
+    card.innerHTML = `
+      <img src="${item.dataUrl}" alt="${item.name}" />
+      <span class="ref-thumb-badge">${isActive ? '套用中' : `範例 ${idx + 1}`}</span>
+      <button class="ref-thumb-remove" type="button" title="移除此範例圖">×</button>
+    `;
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('.ref-thumb-remove')) return;
+      state.activeReferenceId = item.id;
+      renderReferenceGallery();
+      showToast(`已切換套用：${item.name}`);
+    });
+    card.querySelector('.ref-thumb-remove').addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.referenceImages = state.referenceImages.filter((r) => r.id !== item.id);
+      if (state.activeReferenceId === item.id) {
+        state.activeReferenceId = state.referenceImages[0]?.id || null;
+      }
+      renderReferenceGallery();
+    });
+    container.appendChild(card);
+  });
 }
 
 function loadSampleSelfie(variant, silent = false) {
@@ -309,6 +362,11 @@ async function handleGenerate() {
     showToast('請先上傳想要的單品照片，或點選下方示範單品');
     return;
   }
+  const activeRef = getActiveReference();
+  if (state.mode === 'reference' && !activeRef) {
+    showToast('請先丟入至少一張服裝範例圖！');
+    return;
+  }
 
   state.isGenerating = true;
   $('#generateBtn').disabled = true;
@@ -331,8 +389,10 @@ async function handleGenerate() {
         bodyProfile,
         outfit: state.outfit,
         productStrategy: state.productStrategy,
+        referenceStrategy: state.referenceStrategy,
         selfieDataUrl: state.selfieDataUrl,
-        garmentDataUrl: state.garmentDataUrl
+        garmentDataUrl: state.garmentDataUrl,
+        referenceDataUrl: activeRef?.dataUrl || null
       },
       (step, sub) => {
         $('#scanStep').textContent = step;
@@ -376,7 +436,12 @@ function isMobileDevice() {
 async function openCamera(target) {
   // 手機裝置優先呼叫原生高畫質相機（前鏡頭自拍 / 後鏡頭拍衣服），免受限於瀏覽器 WebRTC 權限
   if (isMobileDevice()) {
-    const nativeInput = target === 'selfie' ? $('#selfieNativeCamera') : $('#garmentNativeCamera');
+    const nativeInput =
+      target === 'selfie'
+        ? $('#selfieNativeCamera')
+        : target === 'reference'
+        ? $('#refNativeCamera')
+        : $('#garmentNativeCamera');
     if (nativeInput) {
       nativeInput.click();
       return;
@@ -385,7 +450,11 @@ async function openCamera(target) {
 
   state.cameraTarget = target;
   $('#cameraModalTitle').textContent =
-    target === 'selfie' ? '相機即時自拍' : '相機實拍衣服單品';
+    target === 'selfie'
+      ? '相機即時自拍'
+      : target === 'reference'
+      ? '相機拍攝服裝範例'
+      : '相機實拍衣服單品';
   $('#cameraModal').classList.remove('hidden');
 
   try {
@@ -422,6 +491,8 @@ function snapCameraPhoto() {
   if (state.cameraTarget === 'selfie') {
     setSelfie(dataUrl, '即時相機自拍');
     $$('[data-sample-selfie]').forEach((b) => b.classList.remove('active'));
+  } else if (state.cameraTarget === 'reference') {
+    addReferenceImage(dataUrl, '相機拍攝範例圖');
   } else {
     setGarment(dataUrl, '即時實拍單品');
     $$('[data-sample-garment]').forEach((b) => b.classList.remove('active'));
@@ -456,9 +527,12 @@ function bindEvents() {
         t.setAttribute('aria-selected', String(active));
       });
       const isProduct = state.mode === 'product';
+      const isRef = state.mode === 'reference';
       $('#productPanel').classList.toggle('hidden', !isProduct);
-      $('#metricsNum').textContent = isProduct ? '03' : '02';
-      $('#stylesNum').textContent = isProduct ? '04' : '03';
+      $('#referencePanel').classList.toggle('hidden', !isRef);
+      const hasSecondPanel = isProduct || isRef;
+      $('#metricsNum').textContent = hasSecondPanel ? '03' : '02';
+      $('#stylesNum').textContent = hasSecondPanel ? '04' : '03';
       renderOutfitBreakdown();
 
       if (isProduct && !state.garmentDataUrl) {
@@ -503,6 +577,57 @@ function bindEvents() {
     setGarment(url, name);
     $$('[data-sample-garment]').forEach((b) => b.classList.remove('active'));
     showToast('單品照片已上傳！');
+  });
+
+  // Reference outfit gallery (supports multi-file upload & drag-and-drop)
+  const refZone = $('#refDropzone');
+  const refInput = $('#refInput');
+  const handleRefFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    for (const file of files) {
+      const url = await readFileAsDataUrl(file);
+      addReferenceImage(url, file.name);
+    }
+    showToast(`已加入 ${files.length} 張服裝範例圖！`);
+  };
+  refInput.addEventListener('change', async (e) => {
+    await handleRefFiles(e.target.files);
+    refInput.value = '';
+  });
+  refZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    refZone.classList.add('dragover');
+  });
+  refZone.addEventListener('dragleave', () => refZone.classList.remove('dragover'));
+  refZone.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    refZone.classList.remove('dragover');
+    await handleRefFiles(e.dataTransfer.files);
+  });
+
+  $('#refUploadBtn').addEventListener('click', () => $('#refInput').click());
+  $('#refAddMoreBtn').addEventListener('click', () => $('#refInput').click());
+  $('#refCameraBtn').addEventListener('click', () => openCamera('reference'));
+  $('#refClearBtn').addEventListener('click', () => {
+    state.referenceImages = [];
+    state.activeReferenceId = null;
+    renderReferenceGallery();
+    showToast('已清空範例圖庫');
+  });
+  $('#refNativeCamera').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const url = await readFileAsDataUrl(file);
+    addReferenceImage(url, '手機拍攝範例圖');
+    showToast('已加入服裝範例圖！');
+    e.target.value = '';
+  });
+  $$('.ref-opt').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.referenceStrategy = btn.dataset.refMode;
+      $$('.ref-opt').forEach((b) => b.classList.toggle('active', b === btn));
+    });
   });
 
   $('#selfieUploadBtn').addEventListener('click', () => $('#selfieInput').click());

@@ -575,8 +575,9 @@ button {
   margin-top: 9px;
 }
 
-/* ---------- Product Mode Options ---------- */
-.product-panel.hidden {
+/* ---------- Product & Reference Mode Options ---------- */
+.product-panel.hidden,
+.reference-panel.hidden {
   display: none;
 }
 
@@ -587,7 +588,8 @@ button {
   margin-top: 12px;
 }
 
-.tryon-opt {
+.tryon-opt,
+.ref-opt {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-light);
@@ -597,25 +599,92 @@ button {
   transition: var(--transition);
 }
 
-.tryon-opt strong {
+.tryon-opt strong,
+.ref-opt strong {
   display: block;
   font-size: 0.82rem;
   margin-bottom: 2px;
 }
 
-.tryon-opt span {
+.tryon-opt span,
+.ref-opt span {
   font-size: 0.73rem;
   color: var(--ink-muted);
 }
 
-.tryon-opt.active {
+.tryon-opt.active,
+.ref-opt.active {
   border-color: var(--ink-primary);
   background: var(--ink-primary);
   color: #ffffff;
 }
 
-.tryon-opt.active span {
+.tryon-opt.active span,
+.ref-opt.active span {
   color: rgba(255, 255, 255, 0.75);
+}
+
+.ref-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+  text-align: left;
+}
+
+.ref-thumb-card {
+  position: relative;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: var(--bg-subtle);
+  aspect-ratio: 3 / 4;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.ref-thumb-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ref-thumb-card.active {
+  border-color: var(--ink-primary);
+  box-shadow: 0 4px 12px rgba(23, 22, 21, 0.18);
+}
+
+.ref-thumb-badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(23, 22, 21, 0.78);
+  color: #ffffff;
+  font-size: 0.64rem;
+}
+
+.ref-thumb-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(23, 22, 21, 0.7);
+  color: #ffffff;
+  font-size: 0.75rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.ref-gallery-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
 }
 
 /* ---------- Primary CTA ---------- */
@@ -1181,14 +1250,15 @@ button {
   }
   .mode-tabs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     width: 100%;
     margin-bottom: 16px;
   }
   .mode-tab {
     justify-content: center;
-    padding: 10px 8px;
-    font-size: 0.84rem;
+    padding: 9px 4px;
+    font-size: 0.78rem;
+    gap: 4px;
   }
   .panel {
     padding: 18px 16px;

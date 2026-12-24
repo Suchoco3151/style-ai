@@ -29,13 +29,16 @@
   </header>
 
   <main class="studio-wrapper">
-    <!-- Dual Mode Switcher -->
+    <!-- Triple Mode Switcher -->
     <div class="mode-tabs" role="tablist">
       <button class="mode-tab active" data-mode="shuffle" role="tab" aria-selected="true" type="button">
-        ✦ 風格化隨機穿搭
+        ✦ 風格穿搭
       </button>
       <button class="mode-tab" data-mode="product" role="tab" aria-selected="false" type="button">
-        ◈ 單品實拍虛擬試穿
+        ◈ 單品試穿
+      </button>
+      <button class="mode-tab" data-mode="reference" role="tab" aria-selected="false" type="button">
+        ❖ 範例圖套用
       </button>
     </div>
 
@@ -134,6 +137,49 @@
             <button class="tryon-opt" data-strategy="single" type="button">
               <strong>僅試穿此單品</strong>
               <span>保留原照其餘穿搭與下身</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 02. Reference Outfit Upload (Only in Reference Transfer mode) -->
+        <section id="referencePanel" class="panel reference-panel hidden">
+          <div class="section-header">
+            <div>
+              <span class="section-num">02</span>
+              <span class="section-title">丟入服裝範例圖（可多張切換）</span>
+            </div>
+            <span class="section-hint">IG / 網拍模特兒 / 雜誌穿搭照皆可</span>
+          </div>
+
+          <div id="refDropzone" class="upload-zone">
+            <input id="refInput" type="file" accept="image/*" multiple hidden />
+            <input id="refNativeCamera" type="file" accept="image/*" capture="environment" hidden />
+            <div id="refEmpty" class="upload-empty">
+              <div class="upload-icon">🖼️</div>
+              <div class="upload-title">拖曳或選擇 1～多張服裝範例圖</div>
+              <div class="upload-desc">將自動建立範例圖庫，點選即可套用到自己身上</div>
+              <div class="upload-actions">
+                <button id="refUploadBtn" class="btn-outline" type="button">選擇範例圖（可多選）</button>
+                <button id="refCameraBtn" class="btn-outline" type="button">相機拍攝範例</button>
+              </div>
+            </div>
+            <div id="refGalleryWrap" style="display: none;">
+              <div id="refGallery" class="ref-gallery"></div>
+              <div class="ref-gallery-actions">
+                <button id="refAddMoreBtn" class="btn-outline" type="button">＋ 再加入範例圖</button>
+                <button id="refClearBtn" class="btn-ghost" type="button">清空圖庫</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tryon-option-row">
+            <button class="ref-opt active" data-ref-mode="exact" type="button">
+              <strong>整套服裝復刻</strong>
+              <span>把範例圖的衣服完整穿到自己身上</span>
+            </button>
+            <button class="ref-opt" data-ref-mode="inspired" type="button">
+              <strong>參考風格微調</strong>
+              <span>保留範例靈感並依身形與風格微調</span>
             </button>
           </div>
         </section>

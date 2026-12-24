@@ -40,7 +40,7 @@ function resolveStyleConfig(styleId, customStyleText) {
   return STYLES_CATALOG[styleId] || STYLES_CATALOG.korean;
 }
 
-function buildStylingPrompt({ mode, styleId, customStyleText, bodyProfile, outfit, productStrategy }) {
+function buildStylingPrompt({ mode, styleId, customStyleText, bodyProfile, outfit, productStrategy, referenceStrategy }) {
   const style = resolveStyleConfig(styleId, customStyleText);
   const genderText =
     bodyProfile.gender === 'male'
@@ -55,6 +55,22 @@ function buildStylingPrompt({ mode, styleId, customStyleText, bodyProfile, outfi
     `Respect the person's body proportions accurately: height ${bodyProfile.height}cm, weight ${bodyProfile.weight}kg (BMI ${bodyProfile.bmi}, ${genderText} silhouette, recommended fit ${bodyProfile.recommendedSize}). Ensure natural fabric drape, realistic wrinkles, shadows, and proper garment length for their stature.`,
     'Produce a photorealistic, magazine-quality full/three-quarter fashion photograph with zero artifacts.'
   ];
+
+  if (mode === 'reference') {
+    if (referenceStrategy === 'inspired') {
+      return [
+        ...baseConstraints,
+        'Task: Transfer the outfit styling, silhouette, and key fashion elements worn in Image 2 (the reference outfit photo) onto the person in Image 1.',
+        `Adapt the fit and details gracefully to harmonize with the "${style.name}" (${style.enName}) direction (${style.promptKeywords}) and the user's height/weight proportions.`,
+        'Do NOT copy the face or body of the model in Image 2 — ONLY transfer the clothing outfit onto the person from Image 1.'
+      ].join('\n');
+    }
+    return [
+      ...baseConstraints,
+      'Task: Extract the COMPLETE clothing outfit worn in Image 2 (reference outfit photo) — including exact garments, cut, colors, patterns, textures, layering, and accessories — and dress the person in Image 1 in that exact outfit.',
+      'CRITICAL: Do NOT copy the face, hair, or identity from Image 2. Keep Image 1’s exact person, face, pose, and background while seamlessly transferring the full outfit from Image 2 onto Image 1.'
+    ].join('\n');
+  }
 
   if (mode === 'product') {
     if (productStrategy === 'single') {
@@ -98,6 +114,9 @@ async function runGeminiTryOn(params, { apiKey, model }, onProgress) {
   if (params.mode === 'product' && params.garmentDataUrl) {
     const garmentPart = parseDataUrl(params.garmentDataUrl);
     parts.push({ inlineData: { mimeType: garmentPart.mimeType, data: garmentPart.data } });
+  } else if (params.mode === 'reference' && params.referenceDataUrl) {
+    const refPart = parseDataUrl(params.referenceDataUrl);
+    parts.push({ inlineData: { mimeType: refPart.mimeType, data: refPart.data } });
   }
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -190,38 +209,53 @@ async function runDemoTryOn(params, onProgress) {
   ctx.fillStyle = tintGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // 如果是單品實拍模式且有上傳單品，在右下角疊加高質感單品合成卡
-  if (params.mode === 'product' && params.garmentDataUrl) {
-    const garmentImg = await loadImage(params.garmentDataUrl);
-    const cardW = 190;
-    const cardH = 225;
+  // 如果是單品實拍模式或範例圖套用模式，在右上角疊加高質感參考服裝合成卡
+  const overlaySrc =
+    params.mode === 'product'
+      ? params.garmentDataUrl
+      : params.mode === 'reference'
+      ? params.referenceDataUrl
+      : null;
+
+  if (overlaySrc) {
+    const refImg = await loadImage(overlaySrc);
+    const cardW = 198;
+    const cardH = 248;
     const cx = W - cardW - 24;
     const cy = 26;
 
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.22)';
+    ctx.shadowColor = 'rgba(0,0,0,0.24)';
     ctx.shadowBlur = 24;
     ctx.shadowOffsetY = 8;
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
     roundRect(ctx, cx, cy, cardW, cardH, 16);
     ctx.fill();
     ctx.restore();
 
     ctx.save();
-    roundRect(ctx, cx + 10, cy + 10, cardW - 20, cardH - 52, 10);
+    roundRect(ctx, cx + 10, cy + 10, cardW - 20, cardH - 54, 10);
     ctx.clip();
-    const gScale = Math.max((cardW - 20) / garmentImg.width, (cardH - 52) / garmentImg.height);
-    const gW = garmentImg.width * gScale;
-    const gH = garmentImg.height * gScale;
-    ctx.drawImage(garmentImg, cx + 10 + (cardW - 20 - gW) / 2, cy + 10 + (cardH - 52 - gH) / 2, gW, gH);
+    const gScale = Math.max((cardW - 20) / refImg.width, (cardH - 54) / refImg.height);
+    const gW = refImg.width * gScale;
+    const gH = refImg.height * gScale;
+    ctx.drawImage(refImg, cx + 10 + (cardW - 20 - gW) / 2, cy + 10 + (cardH - 54 - gH) / 2, gW, gH);
     ctx.restore();
 
     ctx.fillStyle = '#171615';
     ctx.font = '600 14px "Noto Sans TC", sans-serif';
-    ctx.fillText('目標試穿單品', cx + 14, cy + cardH - 22);
+    ctx.fillText(params.mode === 'reference' ? '套用範例服裝' : '目標試穿單品', cx + 14, cy + cardH - 24);
     ctx.fillStyle = '#8C867C';
     ctx.font = '500 12px "Noto Sans TC", sans-serif';
-    ctx.fillText(params.productStrategy === 'single' ? '單品替換模式' : '整套風格延伸', cx + 14, cy + cardH - 6);
+    const subLabel =
+      params.mode === 'reference'
+        ? params.referenceStrategy === 'exact'
+          ? '整套服裝復刻模式'
+          : '參考風格微調模式'
+        : params.productStrategy === 'single'
+        ? '單品替換模式'
+        : '整套風格延伸';
+    ctx.fillText(subLabel, cx + 14, cy + cardH - 7);
   }
 
   // 底部時尚雜誌感 Lookbook 資訊遮罩
